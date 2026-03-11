@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MoodTrigger — 六维情绪交易触发系统</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&family=Noto+Sans+SC:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:     #05030F;
+  --bg2:    #0A0718;
+  --purple: #B24BF3;
+  --purpleA: rgba(178,75,243,0.18);
+  --purpleB: rgba(178,75,243,0.06);
+  --pink:   #FF2D78;
+  --pinkA:  rgba(255,45,120,0.18);
+  --cyan:   #00F5FF;
+  --cyanA:  rgba(0,245,255,0.12);
+  --yellow: #FFD600;
+  --green:  #39FF14;
+  --greenA: rgba(57,255,20,0.12);
+  --text:   #E8D5FF;
+  --dim:    rgba(232,213,255,0.35);
+  --border: rgba(178,75,243,0.15);
+  --panel:  rgba(178,75,243,0.04);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;cursor:crosshair}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'Noto Sans SC',sans-serif;
+  position:relative;
+}
+
+/* ── 全局背景特效 ── */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse at 20% 30%, rgba(178,75,243,0.12) 0%,transparent 55%),
+    radial-gradient(ellipse at 80% 70%, rgba(255,45,120,0.08) 0%,transparent 55%),
+    radial-gradient(ellipse at 50% 10%, rgba(0,245,255,0.06) 0%,transparent 40%);
+}
+/* 扫描线 */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:1;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(178,75,243,0.025) 2px,
+    rgba(178,75,243,0.025) 4px
+  );
+}
+/* 移动扫描光 */
+.scanline{
+  position:fixed;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(178,75,243,0.4),rgba(0,245,255,0.3),transparent);
+  z-index:2;pointer-events:none;
+  animation:scanMove 6s linear infinite;
+  box-shadow:0 0 8px rgba(178,75,243,0.5);
+}
+@keyframes scanMove{
+  0%{top:-2px;opacity:0}
+  5%{opacity:1}
+  95%{opacity:1}
+  100%{top:100vh;opacity:0}
+}
+/* 噪点纹理 */
+.noise{
+  position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.03;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+}
+
+/* ── HEADER ── */
+header{
+  position:relative;z-index:10;height:52px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;
+  border-bottom:1px solid var(--border);
+  background:rgba(5,3,15,0.95);
+}
+/* 角落装饰 */
+header::before{
+  content:'';position:absolute;top:0;left:0;
+  width:60px;height:52px;
+  border-top:1px solid var(--purple);
+  border-left:1px solid var(--purple);
+  pointer-events:none;
+}
+header::after{
+  content:'';position:absolute;top:0;right:0;
+  width:60px;height:52px;
+  border-top:1px solid var(--pink);
+  border-right:1px solid var(--pink);
+  pointer-events:none;
+}
+
+.logo{display:flex;align-items:center;gap:14px}
+.logo-mark{
+  position:relative;width:36px;height:36px;
+  display:flex;align-items:center;justify-content:center;
+}
+.logo-mark::before{
+  content:'';position:absolute;inset:0;
+  border:1px solid var(--purple);
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  animation:hexPulse 3s ease-in-out infinite;
+}
+@keyframes hexPulse{
+  0%,100%{box-shadow:0 0 0 0 var(--purpleA)}
+  50%{box-shadow:0 0 0 6px transparent}
+}
+.logo-mark::after{
+  content:'';position:absolute;inset:6px;
+  background:var(--purple);
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  animation:hexGlow 3s ease-in-out infinite;
+}
+@keyframes hexGlow{
+  0%,100%{filter:brightness(1)}
+  50%{filter:brightness(1.5) drop-shadow(0 0 6px var(--purple))}
+}
+.logo-text{
+  font-family:'Rajdhani',sans-serif;font-weight:700;font-size:22px;
+  letter-spacing:3px;text-transform:uppercase;
+  background:linear-gradient(90deg,var(--purple),var(--cyan));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 8px rgba(178,75,243,0.5));
+}
+.logo-sub{
+  font-family:'Share Tech Mono',monospace;font-size:8px;
+  color:var(--dim);letter-spacing:2px;margin-top:1px;
+  text-transform:uppercase;
+}
+
+/* 中间警报 */
+.h-alert{
+  display:flex;align-items:center;gap:10px;
+  padding:6px 16px;
+  border:1px solid var(--pink);
+  background:rgba(255,45,120,0.08);
+  clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+  animation:alertFlash 1.5s ease-in-out infinite;
+}
+@keyframes alertFlash{
+  0%,100%{border-color:var(--pink);background:rgba(255,45,120,0.08)}
+  50%{border-color:rgba(255,45,120,0.5);background:rgba(255,45,120,0.15)}
+}
+.alert-dot{width:8px;height:8px;background:var(--pink);border-radius:50%;animation:blink .6s ease-in-out infinite;box-shadow:0 0 8px var(--pink)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.alert-txt{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--pink);letter-spacing:1px}
+.alert-score{font-family:'Rajdhani',monospace;font-size:18px;font-weight:700;color:var(--pink);text-shadow:0 0 12px var(--pink)}
+
+.h-right{display:flex;align-items:center;gap:8px}
+.sys-tag{
+  font-family:'Share Tech Mono',monospace;font-size:9px;
+  padding:4px 10px;letter-spacing:1px;
+  border:1px solid var(--border);color:var(--dim);
+  clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);
+}
+.sys-tag span{color:var(--green);margin-left:4px}
+.bnb-btn{
+  font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:600;
+  padding:6px 14px;letter-spacing:2px;text-transform:uppercase;
+  background:linear-gradient(90deg,var(--purple),var(--pink));
+  border:none;color:#fff;cursor:pointer;
+  clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+  box-shadow:0 0 20px var(--purpleA);
+  transition:all .2s;
+}
+.bnb-btn:hover{box-shadow:0 0 30px rgba(178,75,243,0.4);filter:brightness(1.1)}
+
+/* ── TOP SECTION (60vh) ── */
+.top-section{
+  position:relative;z-index:5;
+  height:calc(60vh - 52px);
+  display:grid;
+  grid-template-columns:1fr 340px 1fr;
+  gap:0;
+  border-bottom:1px solid var(--border);
+}
+
+/* 左侧数据面板 */
+.data-left{
+  padding:14px 12px;border-right:1px solid var(--border);
+  display:flex;flex-direction:column;gap:6px;
+  overflow:hidden;
+}
+.data-right{
+  padding:14px 12px;border-left:1px solid var(--border);
+  display:flex;flex-direction:column;gap:6px;
+  overflow:hidden;
+}
+
+/* 数据源卡片 */
+.dim-card{
+  flex:1;
+  padding:8px 10px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  position:relative;overflow:hidden;
+  transition:border-color .2s;
+}
+.dim-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--purple),transparent);
+  opacity:0;transition:opacity .3s;
+}
+.dim-card:hover{border-color:rgba(178,75,243,0.4)}
+.dim-card:hover::before{opacity:1}
+/* corner brackets */
+.dim-card::after{
+  content:'';position:absolute;bottom:0;right:0;
+  width:10px;height:10px;
+  border-bottom:1px solid var(--purple);
+  border-right:1px solid var(--purple);
+  opacity:.5;
+}
+
+.dc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.dc-name{
+  font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:600;
+  letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);
+  display:flex;align-items:center;gap:5px;
+}
+.dc-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.dc-val{text-align:right}
+.dc-num{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;line-height:1}
+.dc-label{font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:1px;margin-top:1px}
+.dc-bar{height:2px;background:rgba(255,255,255,0.06);margin:5px 0;position:relative;overflow:hidden}
+.dc-bar-fill{height:100%;position:relative}
+.dc-bar-fill::after{
+  content:'';position:absolute;right:0;top:-2px;
+  width:4px;height:6px;background:inherit;border-radius:1px;
+  box-shadow:0 0 6px currentColor;
+}
+.dc-detail{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--dim);line-height:1.5}
+.dc-weight{
+  display:inline-block;margin-top:4px;
+  padding:1px 6px;font-family:'Share Tech Mono',monospace;font-size:7px;
+  letter-spacing:1px;
+  background:rgba(178,75,243,0.08);
+  border:1px solid rgba(178,75,243,0.2);
+  color:var(--purple);
+}
+
+/* section label */
+.panel-label{
+  font-family:'Share Tech Mono',monospace;font-size:8px;
+  letter-spacing:3px;color:rgba(178,75,243,0.5);
+  text-transform:uppercase;margin-bottom:4px;
+  display:flex;align-items:center;gap:8px;
+}
+.panel-label::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--purple),transparent);opacity:.3}
+
+/* 中间仪表盘 */
+.gauge-center{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:14px 10px;position:relative;
+  background:radial-gradient(ellipse at center, rgba(178,75,243,0.06) 0%, transparent 70%);
+}
+/* 角落装饰框 */
+.gauge-center::before{
+  content:'';position:absolute;top:8px;left:8px;
+  width:20px;height:20px;
+  border-top:1px solid var(--purple);
+  border-left:1px solid var(--purple);
+}
+.gauge-center::after{
+  content:'';position:absolute;bottom:8px;right:8px;
+  width:20px;height:20px;
+  border-bottom:1px solid var(--pink);
+  border-right:1px solid var(--pink);
+}
+
+#gaugeCanvas{display:block;filter:drop-shadow(0 0 20px rgba(178,75,243,0.3))}
+
+.trigger-btn{
+  margin-top:10px;
+  font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:3px;text-transform:uppercase;
+  padding:8px 24px;
+  background:transparent;
+  border:1px solid var(--pink);
+  color:var(--pink);cursor:pointer;
+  clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+  box-shadow:0 0 16px var(--pinkA),inset 0 0 16px var(--pinkA);
+  animation:btnPulse 2s ease-in-out infinite;
+  transition:all .2s;
+}
+@keyframes btnPulse{
+  0%,100%{box-shadow:0 0 16px var(--pinkA),inset 0 0 8px var(--pinkA)}
+  50%{box-shadow:0 0 28px rgba(255,45,120,0.4),inset 0 0 16px rgba(255,45,120,0.15)}
+}
+.trigger-btn:hover{
+  background:rgba(255,45,120,0.1);
+  box-shadow:0 0 40px rgba(255,45,120,0.5),inset 0 0 20px rgba(255,45,120,0.2);
+}
+
+/* ── BOTTOM SECTION (40vh) ── */
+.bottom-section{
+  position:relative;z-index:5;
+  height:40vh;
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  gap:0;
+}
+
+.b-panel{
+  padding:12px 14px;
+  border-right:1px solid var(--border);
+  overflow:hidden;display:flex;flex-direction:column;gap:8px;
+}
+.b-panel:last-child{border-right:none}
+
+/* 7日走势图 */
+#timelineCanvas{width:100%;display:block}
+
+/* 信号历史 */
+.sig-row{
+  display:flex;align-items:flex-start;gap:8px;
+  padding:6px 0;border-bottom:1px solid rgba(178,75,243,0.06);
+}
+.sig-row:last-child{border-bottom:none}
+.sig-bar{
+  width:3px;border-radius:2px;flex-shrink:0;margin-top:3px;
+  align-self:stretch;min-height:30px;
+}
+.sig-body{flex:1}
+.sig-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.sig-name{font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:600;letter-spacing:1px}
+.sig-time{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--dim)}
+.sig-desc{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--dim);line-height:1.4}
+.sig-tag{
+  display:inline-block;margin-top:3px;
+  padding:1px 6px;font-family:'Share Tech Mono',monospace;font-size:8px;
+}
+
+/* 挂单建议卡片 */
+.order-box{
+  background:rgba(255,45,120,0.05);
+  border:1px solid rgba(255,45,120,0.2);
+  padding:10px;position:relative;overflow:hidden;
+  flex:1;
+}
+.order-box::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--pink),transparent);
+  animation:scanH 3s ease-in-out infinite;
+}
+@keyframes scanH{0%,100%{opacity:.3}50%{opacity:1}}
+.ob-title{
+  font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;
+  letter-spacing:2px;text-transform:uppercase;color:var(--pink);
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:8px;
+}
+.ob-badge{
+  font-family:'Share Tech Mono',monospace;font-size:8px;
+  padding:2px 7px;
+  background:rgba(255,45,120,0.1);
+  border:1px solid rgba(255,45,120,0.3);
+  color:var(--pink);letter-spacing:1px;
+}
+.ob-row{
+  display:flex;justify-content:space-between;
+  font-family:'Share Tech Mono',monospace;font-size:10px;
+  margin-bottom:4px;
+}
+.ob-row span:first-child{color:var(--dim)}
+.ob-divider{height:1px;background:rgba(255,45,120,0.1);margin:6px 0}
+.ob-reason{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--dim);line-height:1.5;margin-bottom:8px}
+.ob-reason em{color:var(--pink);font-style:normal}
+.ob-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ob-confirm{
+  padding:7px;background:var(--pink);border:none;
+  font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;
+  letter-spacing:2px;text-transform:uppercase;color:#fff;cursor:pointer;
+  clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);
+  box-shadow:0 0 14px var(--pinkA);transition:all .2s;
+}
+.ob-confirm:hover{filter:brightness(1.15);box-shadow:0 0 24px rgba(255,45,120,0.5)}
+.ob-skip{
+  padding:7px;background:transparent;
+  border:1px solid var(--border);
+  font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--dim);cursor:pointer;
+  transition:all .2s;
+}
+.ob-skip:hover{border-color:rgba(178,75,243,0.3);color:var(--text)}
+
+/* ── MODAL ── */
+.modal-overlay{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(5,3,15,0.92);
+  backdrop-filter:blur(12px);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .25s;
+}
+.modal-overlay.on{opacity:1;pointer-events:all}
+.modal{
+  background:#080514;
+  border:1px solid rgba(178,75,243,0.3);
+  width:460px;max-height:88vh;overflow-y:auto;scrollbar-width:none;
+  position:relative;
+}
+.modal::-webkit-scrollbar{display:none}
+/* corner deco */
+.modal::before{content:'';position:absolute;top:0;left:0;width:24px;height:24px;border-top:1px solid var(--purple);border-left:1px solid var(--purple);pointer-events:none}
+.modal::after{content:'';position:absolute;bottom:0;right:0;width:24px;height:24px;border-bottom:1px solid var(--pink);border-right:1px solid var(--pink);pointer-events:none}
+
+.modal-head{
+  padding:16px 20px 12px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(90deg,rgba(178,75,243,0.06),transparent);
+}
+.modal-head-title{
+  font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;
+  letter-spacing:3px;text-transform:uppercase;
+  background:linear-gradient(90deg,var(--purple),var(--cyan));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  margin-bottom:2px;
+}
+.modal-head-sub{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--dim);letter-spacing:2px}
+
+.modal-body{padding:16px 20px}
+.m-params{
+  background:rgba(178,75,243,0.04);
+  border:1px solid var(--border);
+  padding:10px;margin-bottom:12px;
+}
+.m-row{display:flex;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:10px;margin-bottom:5px}
+.m-row:last-child{margin-bottom:0}
+.m-row span:first-child{color:var(--dim)}
+.m-row span:last-child{color:var(--text);font-weight:700}
+
+.m-steps-title{
+  font-family:'Share Tech Mono',monospace;font-size:8px;
+  letter-spacing:3px;color:rgba(178,75,243,0.5);
+  text-transform:uppercase;margin-bottom:8px;
+}
+.m-step{
+  display:flex;align-items:center;gap:8px;
+  padding:6px 8px;margin-bottom:4px;
+  background:rgba(255,255,255,0.02);
+  border:1px solid rgba(255,255,255,0.04);
+  border-left:2px solid rgba(178,75,243,0.3);
+}
+.ms-num{
+  width:18px;height:18px;flex-shrink:0;
+  background:rgba(178,75,243,0.1);
+  border:1px solid rgba(178,75,243,0.3);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--purple);
+}
+.ms-txt{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--dim);flex:1}
+.ms-tool{
+  font-family:'Share Tech Mono',monospace;font-size:8px;
+  padding:1px 6px;
+  background:rgba(178,75,243,0.08);
+  border:1px solid rgba(178,75,243,0.2);
+  color:var(--purple);white-space:nowrap;
+}
+.m-warn{
+  margin:10px 0;padding:8px 10px;
+  background:rgba(255,214,0,0.05);
+  border-left:2px solid var(--yellow);
+  font-family:'Share Tech Mono',monospace;font-size:8px;
+  color:rgba(255,214,0,0.6);line-height:1.6;
+}
+.m-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.m-confirm{
+  padding:10px;background:var(--purple);border:none;
+  font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;
+  letter-spacing:2px;text-transform:uppercase;color:#fff;cursor:pointer;
+  clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+  box-shadow:0 0 16px var(--purpleA);transition:all .2s;
+}
+.m-confirm:hover{filter:brightness(1.1);box-shadow:0 0 28px rgba(178,75,243,0.5)}
+.m-cancel{
+  padding:10px;background:transparent;
+  border:1px solid var(--border);
+  font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--dim);cursor:pointer;
+  transition:all .2s;
+}
+.m-cancel:hover{border-color:rgba(178,75,243,0.3);color:var(--text)}
+
+/* exec screen */
+.m-exec-screen{display:none}
+.exec-step{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:9px 10px;margin-bottom:5px;
+  background:rgba(255,255,255,0.02);
+  border:1px solid rgba(255,255,255,0.04);
+  border-left:2px solid rgba(255,255,255,0.08);
+  transition:all .4s;
+}
+.exec-step.active{
+  background:rgba(178,75,243,0.06);
+  border-color:rgba(178,75,243,0.2);
+  border-left-color:var(--purple);
+}
+.exec-step.done{
+  background:rgba(57,255,20,0.03);
+  border-color:rgba(57,255,20,0.12);
+  border-left-color:var(--green);
+}
+.ei-icon{
+  width:22px;height:22px;flex-shrink:0;
+  background:rgba(255,255,255,0.04);
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;margin-top:1px;transition:all .4s;
+}
+.exec-step.active .ei-icon{background:rgba(178,75,243,0.12);animation:iconSpin 1s linear infinite}
+.exec-step.done .ei-icon{background:rgba(57,255,20,0.1)}
+@keyframes iconSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.ei-body{flex:1}
+.ei-name{font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:600;letter-spacing:1px;color:var(--dim);margin-bottom:2px;transition:color .4s}
+.exec-step.active .ei-name{color:var(--purple)}
+.exec-step.done .ei-name{color:var(--green)}
+.ei-detail{font-family:'Share Tech Mono',monospace;font-size:8px;color:rgba(232,213,255,0.2);line-height:1.5;transition:color .4s}
+.exec-step.active .ei-detail,.exec-step.done .ei-detail{color:var(--dim)}
+.ei-tag{
+  display:inline-block;margin-top:3px;padding:1px 6px;
+  font-family:'Share Tech Mono',monospace;font-size:7px;letter-spacing:1px;
+}
+.etag-wait{background:rgba(255,255,255,0.03);color:var(--dim);border:1px solid rgba(255,255,255,0.07)}
+.etag-run{background:rgba(178,75,243,0.08);color:var(--purple);border:1px solid rgba(178,75,243,0.2)}
+.etag-done{background:rgba(57,255,20,0.06);color:var(--green);border:1px solid rgba(57,255,20,0.2)}
+
+.exec-result{
+  margin-top:10px;padding:12px;
+  background:rgba(57,255,20,0.04);
+  border:1px solid rgba(57,255,20,0.15);
+  border-left:2px solid var(--green);
+  display:none;
+}
+.exec-result.on{display:block}
+.er-title{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;letter-spacing:2px;color:var(--green);margin-bottom:8px}
+.er-row{display:flex;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:9px;margin-bottom:4px}
+.er-row span:first-child{color:var(--dim)}
+.er-close{
+  width:100%;margin-top:10px;padding:8px;
+  background:rgba(57,255,20,0.06);
+  border:1px solid rgba(57,255,20,0.2);
+  font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;
+  letter-spacing:2px;text-transform:uppercase;
+  color:var(--green);cursor:pointer;
+  clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);
+}
+
+/* 底部状态条 */
+.statusbar{
+  position:fixed;bottom:0;left:0;right:0;height:24px;z-index:10;
+  background:rgba(5,3,15,0.98);
+  border-top:1px solid var(--border);
+  display:flex;align-items:center;padding:0 16px;gap:20px;
+  font-family:'Share Tech Mono',monospace;font-size:8px;
+}
+.sb-item{display:flex;align-items:center;gap:5px;color:var(--dim)}
+.sb-dot{width:4px;height:4px;border-radius:50%;animation:blink 1.5s ease-in-out infinite}
+.sb-val{color:var(--purple)}
+.sb-divider{width:1px;height:12px;background:var(--border)}
+.sb-right{margin-left:auto;color:rgba(178,75,243,0.4);letter-spacing:2px}
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+<div class="noise"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-mark"></div>
+    <div>
+      <div class="logo-text">MoodTrigger</div>
+      <div class="logo-sub">六维情绪交易触发系统 · Binance Skills Hub</div>
+    </div>
+  </div>
+
+  <div class="h-alert">
+    <div class="alert-dot"></div>
+    <div class="alert-txt">极度恐慌检测 // 六维交叉确认 // 指数</div>
+    <div class="alert-score">18</div>
+    <div class="alert-txt">// 历史胜率 73%</div>
+  </div>
+
+  <div class="h-right">
+    <div class="sys-tag">6源监控<span>● 运行中</span></div>
+    <div class="sys-tag">OpenClaw<span>● 开启</span></div>
+    <button class="bnb-btn" onclick="window.open('https://www.binance.com','_blank')">Binance Skills</button>
+  </div>
+</header>
+
+<!-- TOP SECTION -->
+<div class="top-section">
+
+  <!-- 左侧：3个数据源 -->
+  <div class="data-left">
+    <div class="panel-label">情绪数据源 [01-03]</div>
+
+    <div class="dim-card">
+      <div class="dc-top">
+        <div class="dc-name"><div class="dc-dot" style="background:var(--pink)"></div>恐慌贪婪指数</div>
+        <div class="dc-val"><div class="dc-num" style="color:var(--pink)">16</div><div class="dc-label" style="color:var(--pink)">极度恐慌</div></div>
+      </div>
+      <div class="dc-bar"><div class="dc-bar-fill" style="width:16%;background:var(--pink);box-shadow:0 0 8px var(--pink)"></div></div>
+      <div class="dc-detail">Alternative.me · 每日更新 · 历史区间 5~98</div>
+      <div class="dc-weight">WT 25%</div>
+    </div>
+
+    <div class="dim-card">
+      <div class="dc-top">
+        <div class="dc-name"><div class="dc-dot" style="background:#1DA1F2"></div>X全网情绪</div>
+        <div class="dc-val"><div class="dc-num" style="color:var(--pink)">22</div><div class="dc-label" style="color:var(--pink)">偏空</div></div>
+      </div>
+      <div class="dc-bar"><div class="dc-bar-fill" style="width:22%;background:#1DA1F2;box-shadow:0 0 8px #1DA1F2"></div></div>
+      <div class="dc-detail">OpenClaw 6551 · 过去1h 2,847条推文 · 负面78%</div>
+      <div class="dc-weight">WT 20%</div>
+    </div>
+
+    <div class="dim-card">
+      <div class="dc-top">
+        <div class="dc-name"><div class="dc-dot" style="background:var(--cyan)"></div>资金净流入</div>
+        <div class="dc-val"><div class="dc-num" style="color:var(--pink)">↓</div><div class="dc-label" style="color:var(--pink)">-$2.3B</div></div>
+      </div>
+      <div class="dc-bar"><div class="dc-bar-fill" style="width:20%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)"></div></div>
+      <div class="dc-detail">Binance Market Rankings · BTC 24h净流出 $2.3B</div>
+      <div class="dc-weight">WT 20%</div>
+    </div>
+  </div>
+
+  <!-- 中间：大仪表盘 -->
+  <div class="gauge-center">
+    <canvas id="gaugeCanvas" width="300" height="180"></canvas>
+    <button class="trigger-btn" onclick="showModal()">⚡ 触发交易信号</button>
+  </div>
+
+  <!-- 右侧：3个数据源 -->
+  <div class="data-right">
+    <div class="panel-label">情绪数据源 [04-06]</div>
+
+    <div class="dim-card">
+      <div class="dc-top">
+        <div class="dc-name"><div class="dc-dot" style="background:var(--yellow)"></div>大额清算数据</div>
+        <div class="dc-val"><div class="dc-num" style="color:var(--yellow)">$480M</div><div class="dc-label" style="color:var(--yellow)">清算量高</div></div>
+      </div>
+      <div class="dc-bar"><div class="dc-bar-fill" style="width:75%;background:var(--yellow);box-shadow:0 0 8px var(--yellow)"></div></div>
+      <div class="dc-detail">24h全网清算 · 买入$312M 卖出$168M · 恐慌加剧</div>
+      <div class="dc-weight">WT 15%</div>
+    </div>
+
+    <div class="dim-card">
+      <div class="dc-top">
+        <div class="dc-name"><div class="dc-dot" style="background:var(--purple)"></div>交易信号</div>
+        <div class="dc-val"><div class="dc-num" style="color:var(--pink)">卖出</div><div class="dc-label" style="color:var(--pink)">强烈</div></div>
+      </div>
+      <div class="dc-bar"><div class="dc-bar-fill" style="width:15%;background:var(--purple);box-shadow:0 0 8px var(--purple)"></div></div>
+      <div class="dc-detail">Binance 交易信号 · 技术综合评分15/100 · RSI超卖</div>
+      <div class="dc-weight">WT 10%</div>
+    </div>
+
+    <div class="dim-card">
+      <div class="dc-top">
+        <div class="dc-name"><div class="dc-dot" style="background:var(--pink)"></div>热搜排行</div>
+        <div class="dc-val"><div class="dc-num" style="color:var(--pink)">#1</div><div class="dc-label" style="color:var(--pink)">BTC暴跌</div></div>
+      </div>
+      <div class="dc-bar"><div class="dc-bar-fill" style="width:90%;background:var(--pink);box-shadow:0 0 8px var(--pink)"></div></div>
+      <div class="dc-detail">Binance Market Rankings · 热搜负面词汇占比 90%</div>
+      <div class="dc-weight">WT 10%</div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM SECTION -->
+<div class="bottom-section" style="height:calc(40vh - 24px)">
+
+  <!-- 左：7日走势 -->
+  <div class="b-panel">
+    <div class="panel-label">7日情绪走势</div>
+    <canvas id="timelineCanvas" height="100"></canvas>
+    <!-- 历史胜率 -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto">
+      <div style="padding:6px 8px;background:var(--panel);border:1px solid var(--border)">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--dim);margin-bottom:2px">指数≤20建仓胜率</div>
+        <div style="font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;color:var(--green);text-shadow:0 0 10px var(--green)">73%</div>
+      </div>
+      <div style="padding:6px 8px;background:var(--panel);border:1px solid var(--border)">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--dim);margin-bottom:2px">指数≥80卖出胜率</div>
+        <div style="font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;color:var(--cyan);text-shadow:0 0 10px var(--cyan)">68%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 中：历史信号 -->
+  <div class="b-panel" style="border-right:1px solid var(--border)">
+    <div class="panel-label">历史信号记录</div>
+
+    <div class="sig-row">
+      <div class="sig-bar" style="background:var(--green);box-shadow:0 0 6px var(--green)"></div>
+      <div class="sig-body">
+        <div class="sig-head">
+          <div class="sig-name" style="color:var(--green)">极度贪婪 → 卖出</div>
+          <div class="sig-time">3天前</div>
+        </div>
+        <div class="sig-desc">指数92 · BTC $71,200卖出 · 止损$73,500 · 目标$65,000</div>
+        <div class="sig-tag" style="background:rgba(57,255,20,0.08);color:var(--green);border:1px solid rgba(57,255,20,0.2)">✓ 目标达成 +8.1%</div>
+      </div>
+    </div>
+
+    <div class="sig-row">
+      <div class="sig-bar" style="background:var(--pink);box-shadow:0 0 6px var(--pink)"></div>
+      <div class="sig-body">
+        <div class="sig-head">
+          <div class="sig-name" style="color:var(--pink)">极度恐慌 → 买入</div>
+          <div class="sig-time">9天前</div>
+        </div>
+        <div class="sig-desc">指数14 · BTC $58,400买入 · 止损$56,000 · 目标$65,000</div>
+        <div class="sig-tag" style="background:rgba(57,255,20,0.08);color:var(--green);border:1px solid rgba(57,255,20,0.2)">✓ 目标达成 +11.3%</div>
+      </div>
+    </div>
+
+    <div class="sig-row">
+      <div class="sig-bar" style="background:var(--yellow);box-shadow:0 0 6px var(--yellow)"></div>
+      <div class="sig-body">
+        <div class="sig-head">
+          <div class="sig-name" style="color:var(--yellow)">贪婪 → 卖出</div>
+          <div class="sig-time">15天前</div>
+        </div>
+        <div class="sig-desc">指数78 · BTC $68,900卖出 · 止损$71,000</div>
+        <div class="sig-tag" style="background:rgba(255,45,120,0.08);color:var(--pink);border:1px solid rgba(255,45,120,0.2)">✗ 止损出场 -3.1%</div>
+      </div>
+    </div>
+
+    <div class="sig-row">
+      <div class="sig-bar" style="background:var(--pink);box-shadow:0 0 6px var(--pink)"></div>
+      <div class="sig-body">
+        <div class="sig-head">
+          <div class="sig-name" style="color:var(--pink)">极度恐慌 → 买入</div>
+          <div class="sig-time">22天前</div>
+        </div>
+        <div class="sig-desc">指数11 · BTC $52,100买入 · 止损$49,500</div>
+        <div class="sig-tag" style="background:rgba(57,255,20,0.08);color:var(--green);border:1px solid rgba(57,255,20,0.2)">✓ 目标达成 +15.6%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右：挂单建议 -->
+  <div class="b-panel">
+    <div class="panel-label">当前交易建议</div>
+    <div class="order-box">
+      <div class="ob-title">
+        <span>🔴 建议买入 BTC/USDT</span>
+        <div class="ob-badge">极度恐慌</div>
+      </div>
+      <div class="ob-row"><span>交易对</span><span>BTC/USDT 现货</span></div>
+      <div class="ob-row"><span>建议入场</span><span style="color:var(--green)">$60,800</span></div>
+      <div class="ob-row"><span>止损价</span><span style="color:var(--pink)">$58,500</span></div>
+      <div class="ob-row"><span>目标价</span><span style="color:var(--green)">$66,000</span></div>
+      <div class="ob-row"><span>建议仓位</span><span>≤ 10% 总资金</span></div>
+      <div class="ob-divider"></div>
+      <div class="ob-reason">
+        六维交叉：恐慌<em>16</em> · X负面<em>78%</em> · 净流出<em>$2.3B</em>
+        · 清算<em>$480M</em> · 信号<em>强卖</em> · 热搜<em>负面90%</em>
+        · 历史胜率 <em>73%</em>
+      </div>
+      <div class="ob-btns">
+        <button class="ob-confirm" onclick="showModal()">⚡ 启动 Binance Skills</button>
+        <button class="ob-skip">跳过信号</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 底部状态条 -->
+<div class="statusbar">
+  <div class="sb-item"><div class="sb-dot" style="background:var(--green)"></div>Fear & Greed API<span class="sb-val">● 运行中</span></div>
+  <div class="sb-divider"></div>
+  <div class="sb-item"><div class="sb-dot" style="background:var(--purple)"></div>OpenClaw 6551<span class="sb-val">● 采集中</span></div>
+  <div class="sb-divider"></div>
+  <div class="sb-item"><div class="sb-dot" style="background:var(--cyan)"></div>Binance Market Rankings<span class="sb-val">● 运行中</span></div>
+  <div class="sb-divider"></div>
+  <div class="sb-item"><div class="sb-dot" style="background:var(--yellow)"></div>Liquidation Feed<span class="sb-val">● 运行中</span></div>
+  <div class="sb-divider"></div>
+  <div class="sb-item"><div class="sb-dot" style="background:var(--purple)"></div>Binance 交易信号<span class="sb-val">● 运行中</span></div>
+  <div class="sb-divider"></div>
+  <div class="sb-item"><div class="sb-dot" style="background:var(--pink)"></div>热搜排行<span class="sb-val">● 运行中</span></div>
+  <div class="sb-divider"></div>
+  <div class="sb-item">下次采集<span class="sb-val">14:58</span></div>
+  <div class="sb-right">MOODTRIGGER v2.0 // BINANCE SKILLS HUB // OPENCLAW 6551</div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="hideModal(event)">
+  <div class="modal">
+
+    <!-- 确认屏 -->
+    <div id="screenConfirm">
+      <div class="modal-head">
+        <div class="modal-head-title">⚡ Binance Skills Hub 执行预览</div>
+        <div class="modal-head-sub">确认后将依次调用 Binance Skills 完成挂单全流程</div>
+      </div>
+      <div class="modal-body">
+        <div class="m-params">
+          <div class="m-row"><span>交易对</span><span>BTC/USDT 现货</span></div>
+          <div class="m-row"><span>方向</span><span style="color:var(--green)">现货买入（限价单）</span></div>
+          <div class="m-row"><span>挂单价格</span><span style="color:var(--green)">$60,800</span></div>
+          <div class="m-row"><span>止损价格</span><span style="color:var(--pink)">$58,500</span></div>
+          <div class="m-row"><span>目标价格</span><span style="color:var(--green)">$66,000</span></div>
+          <div class="m-row"><span>触发依据</span><span>六维情绪交叉确认 · 指数18</span></div>
+        </div>
+        <div class="m-steps-title">Binance Skills 将按顺序执行以下工具</div>
+        <div class="m-step"><div class="ms-num">1</div><div class="ms-txt">合约安全审计，确认代币无风险</div><div class="ms-tool">Query Token Audit</div></div>
+        <div class="m-step"><div class="ms-num">2</div><div class="ms-txt">查询账户余额，计算可用仓位</div><div class="ms-tool">Binance Spot · getBalance</div></div>
+        <div class="m-step"><div class="ms-num">3</div><div class="ms-txt">查询当前持仓，避免重复建仓</div><div class="ms-tool">Binance Spot · getPositions</div></div>
+        <div class="m-step"><div class="ms-num">4</div><div class="ms-txt">提交限价买入单 $60,800</div><div class="ms-tool">Binance Spot · placeLimitOrder</div></div>
+        <div class="m-step"><div class="ms-num">5</div><div class="ms-txt">同步挂止损单 $58,500</div><div class="ms-tool">Binance Spot · placeStopLoss</div></div>
+        <div class="m-step"><div class="ms-num">6</div><div class="ms-txt">确认两笔订单均已挂单成功</div><div class="ms-tool">Binance Spot · getOrderStatus</div></div>
+        <div class="m-step"><div class="ms-num">7</div><div class="ms-txt">推送执行报告至 OpenClaw 日志</div><div class="ms-tool">OpenClaw · notify</div></div>
+        <div class="m-warn">⚠ RISK WARNING · 情绪指标为辅助参考，不构成投资建议。建议单次仓位不超过总资金 10%。</div>
+        <div class="m-btns">
+          <button class="m-confirm" onclick="startExec()">确认 · 启动执行</button>
+          <button class="m-cancel" onclick="hideModal()">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 执行屏 -->
+    <div id="screenExec" style="display:none">
+      <div class="modal-head">
+        <div class="modal-head-title" id="execTitle">⟳ Binance Skills Hub 执行中...</div>
+        <div class="modal-head-sub" id="execSub">OpenClaw 正在调用 Binance Skills Hub 工具链</div>
+      </div>
+      <div class="modal-body">
+        <div class="exec-step" id="es1"><div class="ei-icon">①</div><div class="ei-body"><div class="ei-name">合约安全审计 — Query Token Audit</div><div class="ei-detail">Binance Skills 检测 BTC 合约风险<br><span id="es1v"></span></div><span class="ei-tag etag-wait" id="es1t">等待中</span></div></div>
+        <div class="exec-step" id="es2"><div class="ei-icon">②</div><div class="ei-body"><div class="ei-name">查询账户余额 — Binance Spot · getBalance</div><div class="ei-detail">获取账户 USDT 可用余额<br><span id="es2v"></span></div><span class="ei-tag etag-wait" id="es2t">等待中</span></div></div>
+        <div class="exec-step" id="es3"><div class="ei-icon">③</div><div class="ei-body"><div class="ei-name">查询当前持仓 — Binance Spot · getPositions</div><div class="ei-detail">确认 BTC 当前无重复持仓<br><span id="es3v"></span></div><span class="ei-tag etag-wait" id="es3t">等待中</span></div></div>
+        <div class="exec-step" id="es4"><div class="ei-icon">④</div><div class="ei-body"><div class="ei-name">提交限价买入单 — Binance Spot · placeLimitOrder</div><div class="ei-detail">BTC/USDT 现货 · 限价 $60,800<br><span id="es4v"></span></div><span class="ei-tag etag-wait" id="es4t">等待中</span></div></div>
+        <div class="exec-step" id="es5"><div class="ei-icon">⑤</div><div class="ei-body"><div class="ei-name">挂止损保护单 — Binance Spot · placeStopLoss</div><div class="ei-detail">触发价 $58,500 · 市价止损<br><span id="es5v"></span></div><span class="ei-tag etag-wait" id="es5t">等待中</span></div></div>
+        <div class="exec-step" id="es6"><div class="ei-icon">⑥</div><div class="ei-body"><div class="ei-name">确认订单状态 — Binance Spot · getOrderStatus</div><div class="ei-detail">验证两笔订单均已挂单成功<br><span id="es6v"></span></div><span class="ei-tag etag-wait" id="es6t">等待中</span></div></div>
+        <div class="exec-step" id="es7"><div class="ei-icon">⑦</div><div class="ei-body"><div class="ei-name">推送执行报告 — OpenClaw · notify</div><div class="ei-detail">记录本次信号及执行结果<br><span id="es7v"></span></div><span class="ei-tag etag-wait" id="es7t">等待中</span></div></div>
+
+        <div class="exec-result" id="execResult">
+          <div class="er-title">✓ 执行完成</div>
+          <div class="er-row"><span>限价买入单</span><span style="color:var(--green)">已挂单 · ID #847291</span></div>
+          <div class="er-row"><span>止损保护单</span><span style="color:var(--green)">已挂单 · ID #847292</span></div>
+          <div class="er-row"><span>建议仓位</span><span>$6,120 (余额10%)</span></div>
+          <div class="er-row"><span>预计盈亏比</span><span style="color:var(--green)">1 : 2.3</span></div>
+          <button class="er-close" onclick="hideModal()">✓ 完成，关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── GAUGE ──────────────────────────────────────────
+const gc = document.getElementById('gaugeCanvas');
+const gx = gc.getContext('2d');
+const SCORE = 18;
+
+function drawGauge(){
+  const W=gc.width, H=gc.height;
+  const cx=W/2, cy=H-10, R=130, r=82;
+  gx.clearRect(0,0,W,H);
+
+  // outer glow ring
+  const glowGrad = gx.createRadialGradient(cx,cy,r-4,cx,cy,R+4);
+  glowGrad.addColorStop(0,'rgba(178,75,243,0)');
+  glowGrad.addColorStop(.4,'rgba(178,75,243,0.08)');
+  glowGrad.addColorStop(1,'rgba(178,75,243,0)');
+  gx.beginPath();gx.arc(cx,cy,R+4,Math.PI,Math.PI*2);
+  gx.fillStyle=glowGrad;gx.fill();
+
+  // track segments
+  const segs=[
+    {f:Math.PI,   t:Math.PI*1.2, c:'#FF2D78'},
+    {f:Math.PI*1.2,t:Math.PI*1.4,c:'#FF6B35'},
+    {f:Math.PI*1.4,t:Math.PI*1.6,c:'#FFD600'},
+    {f:Math.PI*1.6,t:Math.PI*1.8,c:'#7BFF6E'},
+    {f:Math.PI*1.8,t:Math.PI*2,  c:'#39FF14'},
+  ];
+  segs.forEach(s=>{
+    gx.beginPath();gx.arc(cx,cy,R,s.f,s.t);gx.arc(cx,cy,r,s.t,s.f,true);
+    gx.closePath();
+    gx.fillStyle=s.c+'22';gx.fill();
+    gx.beginPath();gx.arc(cx,cy,R,s.f,s.t);
+    gx.strokeStyle=s.c+'55';gx.lineWidth=1;gx.stroke();
+    // inner edge
+    gx.beginPath();gx.arc(cx,cy,r,s.f,s.t);
+    gx.strokeStyle=s.c+'22';gx.lineWidth=1;gx.stroke();
+  });
+
+  // filled arc
+  const pct=SCORE/100;
+  const endA=Math.PI+pct*Math.PI;
+  const grad=gx.createLinearGradient(cx-R,cy,cx+R,cy);
+  grad.addColorStop(0,'#FF2D78');grad.addColorStop(.5,'#FFD600');grad.addColorStop(1,'#39FF14');
+  gx.beginPath();gx.arc(cx,cy,R,Math.PI,endA);gx.arc(cx,cy,r,endA,Math.PI,true);
+  gx.closePath();gx.fillStyle=grad;gx.globalAlpha=.3;gx.fill();gx.globalAlpha=1;
+
+  // neon active arc
+  gx.beginPath();gx.arc(cx,cy,(R+r)/2,Math.PI,endA);
+  gx.strokeStyle='#FF2D78';gx.lineWidth=3;
+  gx.shadowColor='#FF2D78';gx.shadowBlur=16;gx.stroke();gx.shadowBlur=0;
+
+  // tick marks
+  for(let i=0;i<=10;i++){
+    const a=Math.PI+i*(Math.PI/10);
+    const x1=cx+(R+2)*Math.cos(a), y1=cy+(R+2)*Math.sin(a);
+    const x2=cx+(R+8)*Math.cos(a), y2=cy+(R+8)*Math.sin(a);
+    gx.beginPath();gx.moveTo(x1,y1);gx.lineTo(x2,y2);
+    gx.strokeStyle='rgba(178,75,243,0.4)';gx.lineWidth=1;gx.stroke();
+  }
+
+  // needle
+  const needleA=Math.PI+pct*Math.PI;
+  const nx=cx+(r-8)*Math.cos(needleA), ny=cy+(r-8)*Math.sin(needleA);
+  gx.beginPath();gx.moveTo(cx,cy);gx.lineTo(nx,ny);
+  gx.strokeStyle='#fff';gx.lineWidth=2;
+  gx.shadowColor='#fff';gx.shadowBlur=10;gx.stroke();gx.shadowBlur=0;
+
+  // center hex
+  gx.beginPath();gx.arc(cx,cy,7,0,Math.PI*2);
+  gx.fillStyle='#B24BF3';gx.shadowColor='#B24BF3';gx.shadowBlur=12;gx.fill();gx.shadowBlur=0;
+
+  // score
+  gx.font='bold 42px Rajdhani,sans-serif';
+  gx.fillStyle='#FF2D78';gx.textAlign='center';gx.textBaseline='bottom';
+  gx.shadowColor='#FF2D78';gx.shadowBlur=24;
+  gx.fillText(SCORE,cx,cy-14);gx.shadowBlur=0;
+
+  gx.font='bold 11px "Noto Sans SC",sans-serif';
+  gx.fillStyle='#FF2D78';
+  gx.fillText('极度恐慌',cx,cy-1);
+
+  // axis labels
+  const axLabels=[{a:Math.PI,t:'0'},{a:Math.PI*1.5,t:'50'},{a:Math.PI*2,t:'100'}];
+  axLabels.forEach(l=>{
+    const lx=cx+(R+16)*Math.cos(l.a), ly=cy+(R+16)*Math.sin(l.a);
+    gx.font='bold 9px Share Tech Mono,monospace';
+    gx.fillStyle='rgba(178,75,243,0.5)';gx.textAlign='center';gx.textBaseline='middle';
+    gx.fillText(l.t,lx,ly);
+  });
+
+  // zone labels
+  const zLabels=[
+    {a:Math.PI*1.1,t:'极度恐慌',c:'#FF2D78'},
+    {a:Math.PI*1.3,t:'恐慌',c:'#FF6B35'},
+    {a:Math.PI*1.5,t:'中性',c:'#FFD600'},
+    {a:Math.PI*1.7,t:'贪婪',c:'#7BFF6E'},
+    {a:Math.PI*1.9,t:'极度贪婪',c:'#39FF14'},
+  ];
+  zLabels.forEach(l=>{
+    const lx=cx+(r-18)*Math.cos(l.a), ly=cy+(r-18)*Math.sin(l.a);
+    gx.font='8px "Noto Sans SC",sans-serif';
+    gx.fillStyle=l.c+'66';gx.textAlign='center';gx.textBaseline='middle';
+    gx.fillText(l.t,lx,ly);
+  });
+}
+drawGauge();
+
+// ── TIMELINE ──────────────────────────────────────
+const tc=document.getElementById('timelineCanvas');
+const tx=tc.getContext('2d');
+function drawTimeline(){
+  tc.width=tc.offsetWidth;
+  const W=tc.width,H=tc.height;
+  tx.clearRect(0,0,W,H);
+  const data=[42,38,51,44,28,22,18];
+  const days=['7d','6d','5d','4d','3d','2d','now'];
+  const pad={l:28,r:8,t:8,b:18};
+  const cw=W-pad.l-pad.r, ch=H-pad.t-pad.b;
+
+  // grid
+  [0,20,50,80,100].forEach(v=>{
+    const y=pad.t+ch*(1-v/100);
+    tx.beginPath();tx.moveTo(pad.l,y);tx.lineTo(W-pad.r,y);
+    const isThresh=v===20||v===80;
+    tx.strokeStyle=isThresh?'rgba(255,45,120,0.25)':'rgba(178,75,243,0.1)';
+    tx.lineWidth=isThresh?1:0.5;
+    if(isThresh){tx.setLineDash([4,4])}else{tx.setLineDash([])}
+    tx.stroke();tx.setLineDash([]);
+    tx.font='8px Share Tech Mono,monospace';
+    tx.fillStyle=isThresh?'rgba(255,45,120,0.5)':'rgba(178,75,243,0.3)';
+    tx.textAlign='right';tx.textBaseline='middle';
+    tx.fillText(v,pad.l-3,y);
+  });
+
+  const pts=data.map((v,i)=>({x:pad.l+i*(cw/(data.length-1)),y:pad.t+ch*(1-v/100)}));
+
+  // area
+  const aGrad=tx.createLinearGradient(0,pad.t,0,pad.t+ch);
+  aGrad.addColorStop(0,'rgba(178,75,243,0.25)');
+  aGrad.addColorStop(1,'rgba(178,75,243,0)');
+  tx.beginPath();tx.moveTo(pts[0].x,pts[0].y);
+  pts.slice(1).forEach(p=>tx.lineTo(p.x,p.y));
+  tx.lineTo(pts[pts.length-1].x,pad.t+ch);
+  tx.lineTo(pts[0].x,pad.t+ch);
+  tx.closePath();tx.fillStyle=aGrad;tx.fill();
+
+  // line
+  tx.beginPath();tx.moveTo(pts[0].x,pts[0].y);
+  pts.slice(1).forEach(p=>tx.lineTo(p.x,p.y));
+  tx.strokeStyle='#B24BF3';tx.lineWidth=2;
+  tx.shadowColor='#B24BF3';tx.shadowBlur=8;tx.stroke();tx.shadowBlur=0;
+
+  // dots
+  pts.forEach((p,i)=>{
+    const c=data[i]<=20?'#FF2D78':data[i]>=80?'#39FF14':'#FFD600';
+    tx.beginPath();tx.arc(p.x,p.y,3,0,Math.PI*2);
+    tx.fillStyle=c;tx.shadowColor=c;tx.shadowBlur=8;tx.fill();tx.shadowBlur=0;
+    tx.font='7px Share Tech Mono,monospace';
+    tx.fillStyle='rgba(232,213,255,0.3)';tx.textAlign='center';tx.textBaseline='top';
+    tx.fillText(days[i],p.x,pad.t+ch+2);
+  });
+}
+drawTimeline();
+window.addEventListener('resize',drawTimeline);
+
+// ── MODAL ──────────────────────────────────────────
+function showModal(){
+  document.getElementById('modalOverlay').classList.add('on');
+  document.getElementById('screenConfirm').style.display='block';
+  document.getElementById('screenExec').style.display='none';
+  document.getElementById('execResult').classList.remove('on');
+}
+function hideModal(e){
+  if(!e||e.target===document.getElementById('modalOverlay')){
+    document.getElementById('modalOverlay').classList.remove('on');
+    resetExec();
+  }
+}
+function resetExec(){
+  for(let i=1;i<=7;i++){
+    const el=document.getElementById('es'+i);
+    if(el){el.className='exec-step';}
+    const tv=document.getElementById('es'+i+'v');
+    if(tv)tv.textContent='';
+    const tt=document.getElementById('es'+i+'t');
+    if(tt){tt.className='ei-tag etag-wait';tt.textContent='等待中';}
+  }
+  document.getElementById('execResult').classList.remove('on');
+  document.getElementById('execTitle').textContent='⟳ Binance Skills Hub 执行中...';
+  document.getElementById('execSub').textContent='OpenClaw 正在调用 Binance Skills Hub 工具链';
+}
+function startExec(){
+  document.getElementById('screenConfirm').style.display='none';
+  document.getElementById('screenExec').style.display='block';
+  const steps=[
+    {id:'es1',delay:0,   dur:800,  val:'风险评分: 2/100 · 合约安全 ✓'},
+    {id:'es2',delay:1000,dur:700,  val:'可用余额: $61,240 USDT'},
+    {id:'es3',delay:1900,dur:600,  val:'BTC持仓: 0 · 可建仓'},
+    {id:'es4',delay:2700,dur:1100, val:'订单ID: #847291 · 已提交'},
+    {id:'es5',delay:4000,dur:800,  val:'止损单ID: #847292 · 已提交'},
+    {id:'es6',delay:5000,dur:600,  val:'两笔订单状态: live ✓'},
+    {id:'es7',delay:5800,dur:500,  val:'执行报告已记录 · OpenClaw日志'},
+  ];
+  steps.forEach(s=>{
+    const n=s.id.replace('es','');
+    setTimeout(()=>{
+      document.getElementById(s.id).className='exec-step active';
+      const t=document.getElementById(s.id+'t');
+      t.className='ei-tag etag-run';t.textContent='采集中';
+    },s.delay);
+    setTimeout(()=>{
+      document.getElementById(s.id).className='exec-step done';
+      const t=document.getElementById(s.id+'t');
+      t.className='ei-tag etag-done';t.textContent='完成';
+      document.getElementById(s.id+'v').textContent=s.val;
+    },s.delay+s.dur);
+  });
+  setTimeout(()=>{
+    document.getElementById('execTitle').textContent='✓ Binance Skills Hub 执行完成';
+    document.getElementById('execSub').textContent='全部 7 个工具调用完成 · 订单已成功挂单';
+    document.getElementById('execResult').classList.add('on');
+  },6800);
+}
+</script>
+</body>
+</html>
